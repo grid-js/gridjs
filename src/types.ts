@@ -31,7 +31,7 @@ export interface TColumn {
   // column width
   width?: string;
   minWidth?: string;
-  sort?: SortConfig;
+  sort?: boolean | SortConfig;
   columns?: OneDArray<TColumn>;
   resizable?: boolean;
   hidden?: boolean;

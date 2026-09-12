@@ -1,6 +1,21 @@
 import Header from '../../src/header';
+import { TColumn } from '../../src/types';
 
 describe('Header class', () => {
+  it('should accept boolean and comparator column sort settings', () => {
+    const compare = (a: number, b: number) => b - a;
+    const columns: TColumn[] = [
+      { name: 'Enabled', sort: true },
+      { name: 'Disabled', sort: false },
+      { name: 'Custom', sort: { compare } },
+    ];
+    const header = Header.createFromConfig({ columns, sort: true });
+
+    expect(header.columns[0].sort).toBe(true);
+    expect(header.columns[1].sort).toBeUndefined();
+    expect(header.columns[2].sort).toEqual({ compare });
+  });
+
   it('should return a tabular header cell (single row)', () => {
     const header = Header.createFromConfig({
       columns: [
