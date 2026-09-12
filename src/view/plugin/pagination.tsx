@@ -129,6 +129,7 @@ export function Pagination() {
         {pages() > maxCount && currentPage - pagePivot > 0 && (
           <Fragment>
             <button
+              type="button"
               tabIndex={0}
               role="button"
               onClick={() => setPage(0)}
@@ -139,6 +140,7 @@ export function Pagination() {
               {_('1')}
             </button>
             <button
+              type="button"
               tabIndex={-1}
               className={classJoin(
                 className('spread'),
@@ -154,6 +156,7 @@ export function Pagination() {
           .map((i) => currentPage + (i - pagePivot))
           .map((i) => (
             <button
+              type="button"
               tabIndex={0}
               role="button"
               onClick={() => setPage(i)}
@@ -176,6 +179,7 @@ export function Pagination() {
         {pages() > maxCount && pages() > currentPage + pagePivot + 1 && (
           <Fragment>
             <button
+              type="button"
               tabIndex={-1}
               className={classJoin(
                 className('spread'),
@@ -185,6 +189,7 @@ export function Pagination() {
               ...
             </button>
             <button
+              type="button"
               tabIndex={0}
               role="button"
               onClick={() => setPage(pages() - 1)}
@@ -236,6 +241,7 @@ export function Pagination() {
       <div className={className('pages')}>
         {prevButton && (
           <button
+            type="button"
             tabIndex={0}
             role="button"
             disabled={currentPage === 0}
@@ -255,6 +261,7 @@ export function Pagination() {
 
         {nextButton && (
           <button
+            type="button"
             tabIndex={0}
             role="button"
             disabled={pages() === currentPage + 1 || pages() === 0}

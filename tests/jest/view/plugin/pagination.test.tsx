@@ -21,6 +21,47 @@ describe('Pagination plugin', () => {
     jest.clearAllMocks();
   });
 
+  it.each([0, 4, 9])(
+    'should not submit a surrounding form from page %i',
+    async (page) => {
+      config.update({
+        data: Array.from({ length: 10 }, (_, index) => [index, index, index]),
+        pagination: { limit: 1, page, buttonsCount: 3 },
+      });
+      const form = document.createElement('form');
+      document.body.appendChild(form);
+      const submit = jest.fn((event: Event) => event.preventDefault());
+      form.addEventListener('submit', submit);
+      const pagination = mount(
+        <ConfigContext.Provider value={config}>
+          <Pagination />
+        </ConfigContext.Provider>,
+        { attachTo: form },
+      );
+
+      try {
+        const initialData = await config.pipeline.process();
+        expect(initialData.toArray()).toEqual([[page, page, page]]);
+        pagination.update();
+        const direction = page === 9 ? 'Previous' : 'Next';
+        form
+          .querySelector<HTMLButtonElement>(`button[title="${direction}"]`)
+          .click();
+        const nextPage = page === 9 ? page - 1 : page + 1;
+        const nextData = await config.pipeline.process();
+        expect(nextData.toArray()).toEqual([[nextPage, nextPage, nextPage]]);
+        pagination.update();
+        const buttons = form.querySelectorAll('button');
+        expect(buttons.length).toBeGreaterThan(3);
+        buttons.forEach((button) => button.click());
+        expect(submit).not.toHaveBeenCalled();
+      } finally {
+        pagination.unmount();
+        form.remove();
+      }
+    },
+  );
+
   it('should render the pagination with no records', async () => {
     config.update({
       data: [],
