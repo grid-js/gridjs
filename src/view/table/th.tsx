@@ -35,6 +35,8 @@ export function TH(
     }
   }, [thRef]);
 
+  const columnSort =
+    typeof props.column.sort === 'object' ? props.column.sort : {};
   const isSortable = (): boolean => props.column.sort != undefined;
   const isResizable = (): boolean => props.column.resizable;
   const onClick = (
@@ -51,7 +53,7 @@ export function TH(
         SortActions.SortToggle(
           props.index,
           e.shiftKey === true && sortConfig.multiColumn,
-          props.column.sort.compare,
+          columnSort.compare,
         ),
       );
     }
@@ -122,7 +124,7 @@ export function TH(
       {...(isSortable() ? { tabIndex: 0 } : {})}
     >
       <div className={className('th', 'content')}>{content()}</div>
-      {isSortable() && <Sort index={props.index} {...props.column.sort} />}
+      {isSortable() && <Sort index={props.index} {...columnSort} />}
       {isResizable() &&
         props.index < config.header.visibleColumns.length - 1 && (
           <Resize column={props.column} thRef={thRef} />

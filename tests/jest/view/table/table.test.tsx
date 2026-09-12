@@ -148,6 +148,45 @@ describe('Table component', () => {
     expect(table.html()).toMatchSnapshot();
   });
 
+  it('should sort boolean-enabled columns and preserve custom comparators', () => {
+    const compare = (a: number, b: number) => b - a;
+    const columns: TColumn[] = [
+      { name: 'Enabled', sort: true },
+      { name: 'Disabled', sort: false },
+      { name: 'Custom', sort: { compare } },
+    ];
+    const header = Header.createFromConfig({ columns, sort: true });
+    config.sort = {};
+    config.store = new Store({
+      data: Tabular.fromArray([[1, 2, 3]]),
+      status: Status.Rendered,
+      header,
+    });
+    const table = mount(
+      <ConfigContext.Provider value={config}>
+        <Table />
+      </ConfigContext.Provider>,
+    );
+    const headings = table.find('th');
+    expect(headings.at(0).find('button')).toHaveLength(1);
+    expect(headings.at(1).find('button')).toHaveLength(0);
+    expect(headings.at(2).find('button')).toHaveLength(1);
+
+    headings.at(0).simulate('click');
+    expect(config.store.getState().sort).toMatchObject({
+      columns: [{ index: 0, compare: undefined }],
+    });
+    headings.at(2).simulate('click');
+    expect(config.store.getState().sort).toMatchObject({
+      columns: [{ index: 2, compare }],
+    });
+    headings.at(1).simulate('click');
+    expect(config.store.getState().sort).toMatchObject({
+      columns: [{ index: 2, compare }],
+    });
+    table.unmount();
+  });
+
   it('should render a table without autoFix', async () => {
     const header = Header.createFromConfig({
       columns: ['h1', 'h2', 'h3'],
