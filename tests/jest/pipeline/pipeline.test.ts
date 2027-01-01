@@ -205,6 +205,33 @@ describe('Pipeline', () => {
     expect(callback3).toBeCalledTimes(3);
   });
 
+  it('keeps a pending result out of a new cache after clearCache', async () => {
+    const pipeline = new Pipeline<string>([new StringProcessor()]);
+    const completed = jest.fn();
+    pipeline.on('afterProcess', completed);
+
+    const pending = pipeline.process('previous');
+    pipeline.clearCache();
+    expect(await pending).toBe('previous');
+    expect(completed).not.toHaveBeenCalled();
+    expect(await pipeline.process('current')).toBe('current');
+    expect(completed).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a pending failure without reporting it to the new render', async () => {
+    const step = new StringProcessor();
+    const pipeline = new Pipeline<string>([step]);
+    const onError = jest.fn();
+    pipeline.on('error', onError);
+    jest.spyOn(step, 'process').mockRejectedValueOnce(new Error('previous'));
+
+    const pending = pipeline.process();
+    pipeline.clearCache();
+    await expect(pending).rejects.toThrow('previous');
+    expect(onError).not.toHaveBeenCalled();
+    expect(await pipeline.process('current')).toBe('current');
+  });
+
   it('should process the newly added processor', async () => {
     const p1 = new NumberProcessor({ acc: 2 });
     const p2 = new NumberProcessor({ acc: 3 });

@@ -214,33 +214,32 @@ class Pipeline<R> extends EventEmitter<PipelineEvents<R>> {
   async process(data?: R): Promise<R> {
     const lastProcessorIndexUpdated = this.lastProcessorIndexUpdated;
     const steps = this.steps;
+    // clearCache replaces the map. Keep this run's results with its own steps.
+    const cache = this.cache;
 
     let prev = data;
 
     try {
-      for (const processor of steps) {
-        const processorIndex = this.findProcessorIndexByID(processor.id);
+      for (let i = 0; i < steps.length; i++) {
+        const processor = steps[i];
 
-        if (processorIndex >= lastProcessorIndexUpdated) {
-          // we should execute process() here since the last
-          // updated processor was before "processor".
-          // This is to ensure that we always have correct and up to date
-          // data from processors and also to skip them when necessary
+        if (i >= lastProcessorIndexUpdated) {
           prev = (await processor.process(prev)) as R;
-          this.cache.set(processor.id, prev);
+          cache.set(processor.id, prev);
         } else {
-          // cached results already exist
-          prev = this.cache.get(processor.id) as R;
+          prev = cache.get(processor.id) as R;
         }
       }
     } catch (e) {
-      log.error(e);
-      // trigger the onError callback
-      this.emit('error', prev);
-
-      // rethrow
+      if (cache === this.cache) {
+        log.error(e);
+        this.emit('error', prev);
+      }
       throw e;
     }
+
+    // The caller still gets its result, but listeners belong to the new render.
+    if (cache !== this.cache) return prev;
 
     // means the pipeline is up to date
     this.lastProcessorIndexUpdated = steps.length;
