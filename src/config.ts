@@ -109,6 +109,21 @@ export class Config {
   update(partialConfig: Partial<Config>): Config {
     if (!partialConfig) return this;
 
+    // Wrappers can resubmit all options on each render. An explicit page wins.
+    const current = this.pagination as PaginationConfig;
+    const next = partialConfig.pagination as PaginationConfig;
+    if (
+      current?.resetPageOnUpdate === false &&
+      next?.resetPageOnUpdate === false &&
+      current.page !== undefined &&
+      next.page === undefined
+    ) {
+      partialConfig = {
+        ...partialConfig,
+        pagination: { ...next, page: current.page },
+      };
+    }
+
     this.assign(
       Config.fromPartialConfig({
         ...this,

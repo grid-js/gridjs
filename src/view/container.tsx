@@ -14,39 +14,48 @@ import { throttle } from '../util/throttle';
 
 export function Container() {
   const config = useConfig();
+  const { pipeline } = config;
   const { dispatch } = useStore();
   const status = useSelector((state) => state.status);
   const data = useSelector((state) => state.data);
   const tableRef = useSelector((state) => state.tableRef);
   const tempRef = createRef();
 
-  const processPipeline = throttle(async () => {
-    dispatch(actions.SetLoadingData());
-
-    try {
-      const data = await config.pipeline.process();
-      dispatch(actions.SetData(data));
-
-      // TODO: do we need this setTimemout?
-      setTimeout(() => {
-        dispatch(actions.SetStatusToRendered());
-      }, 0);
-    } catch (e) {
-      log.error(e);
-      dispatch(actions.SetDataErrored());
-    }
-  }, config.processingThrottleMs);
-
   useEffect(() => {
+    // updateConfig can replace the pipeline before forceRender unmounts us.
+    let active = true;
+
+    const processPipeline = throttle(async () => {
+      if (!active) return;
+      dispatch(actions.SetLoadingData());
+
+      try {
+        const data = await pipeline.process();
+        if (!active) return;
+        dispatch(actions.SetData(data));
+
+        setTimeout(() => {
+          if (active) dispatch(actions.SetStatusToRendered());
+        }, 0);
+      } catch (e) {
+        if (!active) return;
+        log.error(e);
+        dispatch(actions.SetDataErrored());
+      }
+    }, config.processingThrottleMs);
+
     // set the initial header object
     // we update the header width later when "data"
     // is available in the state
     dispatch(actions.SetHeader(config.header));
 
     processPipeline();
-    config.pipeline.on('updated', processPipeline);
+    pipeline.on('updated', processPipeline);
 
-    return () => config.pipeline.off('updated', processPipeline);
+    return () => {
+      active = false;
+      pipeline.off('updated', processPipeline);
+    };
   }, []);
 
   useEffect(() => {
