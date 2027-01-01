@@ -5,6 +5,7 @@ import ServerPaginationLimit from '../../pipeline/limit/serverPagination';
 import { useConfig } from '../../hooks/useConfig';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useTranslator } from '../../i18n/language';
+import Tabular from '../../tabular';
 
 export interface PaginationConfig {
   limit?: number;
@@ -13,6 +14,7 @@ export interface PaginationConfig {
   nextButton?: boolean;
   prevButton?: boolean;
   buttonsCount?: number;
+  /** Set to false to keep the selected page across updates and forceRender(). */
   resetPageOnUpdate?: boolean;
   server?: {
     url?: (prevUrl: string, page: number, limit: number) => string;
@@ -22,6 +24,7 @@ export interface PaginationConfig {
 
 export function Pagination() {
   const config = useConfig();
+  const { pipeline } = config;
   const {
     server,
     summary = true,
@@ -38,48 +41,56 @@ export function Pagination() {
   const [total, setTotal] = useState(0);
   const _ = useTranslator();
 
+  const updatePage = (page: number) => {
+    setCurrentPage(page);
+    if (!resetPageOnUpdate && config.pipeline === pipeline) {
+      // The instance owns the new options. The caller may share the original.
+      config.pagination = { ...(config.pagination as PaginationConfig), page };
+    }
+  };
+
   useEffect(() => {
-    if (server) {
-      processor.current = new ServerPaginationLimit({
-        limit: limit,
-        page: currentPage,
-        url: server.url,
-        body: server.body,
-      });
+    const limitProcessor = server
+      ? new ServerPaginationLimit({ ...server, limit, page: currentPage })
+      : new PaginationLimit({ limit, page: currentPage });
+    processor.current = limitProcessor;
 
-      config.pipeline.register(processor.current);
-    } else {
-      processor.current = new PaginationLimit({
-        limit: limit,
-        page: currentPage,
-      });
+    const onTotal = (tabular: Tabular) => {
+      setTotal(tabular.length);
+      // With no server total, length is only the size of this page.
+      if (resetPageOnUpdate || (server && tabular.rows.length)) return;
 
-      config.pipeline.register(processor.current);
-    }
-
-    if (processor.current instanceof ServerPaginationLimit) {
-      config.pipeline.on('afterProcess', (tabular) => setTotal(tabular.length));
-    } else if (processor.current instanceof PaginationLimit) {
-      // Pagination (all Limit processors) is the last step in the pipeline
-      // and we assume that at this stage, we have the rows that we care about.
-      // Let's grab the rows before processing Pagination and set total number of rows
-      processor.current.on('beforeProcess', (tabular) =>
-        setTotal(tabular.length),
-      );
-    }
-
-    config.pipeline.on('updated', onUpdate);
-
-    // we need to make sure that the state is set
-    // to the default props when an error happens
-    config.pipeline.on('error', () => {
+      const lastPage = Math.max(0, Math.ceil(tabular.length / limit) - 1);
+      if (limitProcessor.props.page > lastPage) {
+        updatePage(lastPage);
+        if (server && tabular.length > 0) {
+          // The response only contains the requested page. Fetch the valid one.
+          limitProcessor.setProps({ page: lastPage });
+        } else {
+          // The client processor is about to slice. Avoid starting a second pass.
+          limitProcessor.props.page = lastPage;
+        }
+      }
+    };
+    const onError = () => {
       setTotal(0);
-      setCurrentPage(0);
-    });
+      limitProcessor.props.page = 0;
+      updatePage(0);
+    };
+
+    pipeline.register<object, object>(limitProcessor);
+    // On the client we need the total before slicing the rows.
+    if (server) pipeline.on('afterProcess', onTotal);
+    else limitProcessor.on('beforeProcess', onTotal);
+    pipeline.on('updated', onUpdate);
+    pipeline.on('error', onError);
 
     return () => {
-      config.pipeline.unregister<object, object>(processor.current);
-      config.pipeline.off('updated', onUpdate);
+      if (server) pipeline.off('afterProcess', onTotal);
+      else limitProcessor.off('beforeProcess', onTotal);
+      pipeline.off('updated', onUpdate);
+      pipeline.off('error', onError);
+      pipeline.unregister<object, object>(limitProcessor);
     };
   }, []);
 
@@ -104,7 +115,7 @@ export function Pagination() {
       return null;
     }
 
-    setCurrentPage(page);
+    updatePage(page);
 
     processor.current.setProps({
       page: page,
